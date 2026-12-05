@@ -1,0 +1,1 @@
+CREATE TABLE history (position bigserial PRIMARY KEY, id uuid UNIQUE NOT NULL, source text NOT NULL, exam text NOT NULL, kind text NOT NULL, version int NOT NULL, payload jsonb NOT NULL, trace text NOT NULL);
