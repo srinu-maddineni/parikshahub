@@ -1,6 +1,6 @@
 name: parikshahub
 x-app: &app
-  build: .
+  pull_policy: never
   image: parikshahub-local:1
   volumes: [keys:/app/keys:ro]
   restart: unless-stopped
@@ -33,10 +33,11 @@ services:
   redis:
     image: redis:7-alpine
   objects:
-    build: .
-    image: parikshahub-local:1
-    command: ["node_modules/.bin/s3rver","-a","0.0.0.0","-p","9000","-d","/app/object-data","--silent"]
-    volumes: [objects:/app/object-data]
+    image: chrislusf/seaweedfs:3.97
+    command: ["server","-s3","-s3.port=9000","-dir=/data","-ip=objects","-volume.max=4","-master.volumeSizeLimitMB=128","-s3.config=/etc/exam-s3.json"]
+    volumes:
+      - objects:/data
+      - ./db/object-store.json:/etc/exam-s3.json:ro
   migrate:
     build: .
     image: parikshahub-local:1

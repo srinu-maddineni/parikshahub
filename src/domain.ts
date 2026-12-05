@@ -47,7 +47,7 @@ function compare(a:string,b:string){ return a<b?-1:a>b?1:0; }
 export function grade(answers:string,key:string[]){
   if(!/^[ABCD-]{150}$/.test(answers)||key.length!==150)throw Error('Invalid paper length or answers');
   const points=key.map((k,i)=>k==='DROP'?4:answers[i]==='-'?0:k.includes(answers[i])?4:-1);
-  return {quarters:points.reduce((a,b)=>a+b,0),wrong:points.filter(p=>p<0).length,points};
+  return {quarters:points.reduce<number>((a,b)=>a+b,0),wrong:points.filter(p=>p<0).length,points};
 }
 // Synthetic OMR format: one row per question, four bubbles per row, opaque RGBA pixels.
 export function sheetImage(answers:string){

@@ -14,7 +14,7 @@ CREATE TABLE jobs (
 CREATE INDEX job_pick ON jobs(lane,priority DESC,id) WHERE state='pending';
 CREATE TABLE faults (lane text PRIMARY KEY, countdown int NOT NULL, fired int NOT NULL DEFAULT 0);
 CREATE TABLE payments (ref text PRIMARY KEY,amount int NOT NULL,refunded boolean NOT NULL DEFAULT false);
-CREATE TABLE messages (k text PRIMARY KEY,channel text NOT NULL,delivered boolean NOT NULL);
+CREATE TABLE messages (k text PRIMARY KEY,channel text NOT NULL,delivered boolean NOT NULL,receipt_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE settings (exam text PRIMARY KEY,options jsonb NOT NULL);
 CREATE TABLE throttles (second bigint PRIMARY KEY,used int NOT NULL);
 

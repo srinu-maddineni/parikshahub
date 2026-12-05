@@ -33,6 +33,6 @@ export function errors(app:App){app.use((e:any,_r:Request,s:express.Response,_n:
 export async function internal(url:string,method:string,payload:unknown,traceId:string){
   const r=await fetch(url,{method,headers:{Authorization:'Bearer '+token('internal'),'Content-Type':'application/json','X-Trace-Id':traceId},
     body:payload===undefined?undefined:JSON.stringify(payload),signal:AbortSignal.timeout(8000)});
-  if(!r.ok)throw new Problem(502,'Simulator returned '+r.status);return r.json() as Promise<any>;
+  if(!r.ok)throw new Problem(502,'Simulator returned '+r.status);return r.status===204?null:r.json() as Promise<any>;
 }
 
