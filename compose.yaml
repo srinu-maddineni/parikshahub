@@ -86,6 +86,13 @@ services:
       <<: *env
       OWNER: sim
       DATABASE_URL: postgres://sim:local_sim@postgres:5432/sim
+  finance:
+    <<: *app
+    environment:
+      <<: *env
+      OWNER: registry
+      WORKER: finance
+      DATABASE_URL: postgres://registry:local_registry@postgres:5432/registry
   allocator:
     <<: *app
     environment:

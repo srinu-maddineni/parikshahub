@@ -11,18 +11,19 @@
     "start": "node dist/main.js",
     "test": "npm run build && node --test test/*.test.mjs",
     "scenario": "node tools/scenarios.mjs",
-    "load": "node tools/load.mjs"
+    "load": "node tools/load.mjs",
+    "test:all": "npm test && npm run scenario -- all"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.922.0",
-    "drizzle-orm": "0.44.7",
-    "express": "5.1.0",
+    "@aws-sdk/client-s3": "3.1185.0",
+    "drizzle-orm": "0.45.4",
+    "express": "5.3.0",
     "pdf-lib": "1.17.1",
     "pg": "8.16.3",
     "pngjs": "7.0.0",
     "qrcode": "1.5.4",
     "redis": "5.9.0",
-    "zod": "4.1.12"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/express": "5.0.5",
@@ -30,6 +31,7 @@
     "@types/pg": "8.15.5",
     "@types/pngjs": "6.0.5",
     "@types/qrcode": "1.5.5",
+    "prettier": "3.6.2",
     "typescript": "5.9.3"
   }
 }

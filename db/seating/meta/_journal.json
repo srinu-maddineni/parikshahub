@@ -8,6 +8,13 @@
       "when": 1780000000000,
       "tag": "0000_initial",
       "breakpoints": false
+    },
+    {
+      "idx": 1,
+      "breakpoints": false,
+      "when": 1780000000001,
+      "version": "7",
+      "tag": "0001_card_projection"
     }
   ]
 }

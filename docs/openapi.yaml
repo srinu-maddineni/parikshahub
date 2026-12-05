@@ -1,0 +1,2791 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub local backend
+  version: 1.0.0
+  description: Five local HTTP services. Each operation lists its listening port. Amounts are integer paise, ranks
+    are one-based and times are ISO 8601. The demo exposes role logins on loopback. Admin, candidate, hub, reviewer
+    and department have distinct permissions.
+security:
+- bearer: []
+paths:
+  /health:
+    get:
+      tags:
+      - registry
+      - seating
+      - marking
+      - results
+      - sim
+      summary: Check service and database readiness
+      description: 'Access: public.'
+      servers:
+      - url: http://localhost:4101
+      - url: http://localhost:4102
+      - url: http://localhost:4103
+      - url: http://localhost:4104
+      - url: http://localhost:4105
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service:
+                    type: string
+                  status:
+                    type: string
+                required:
+                - service
+                - status
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+  /exams/{exam}/jobs:
+    get:
+      tags:
+      - registry
+      - seating
+      - marking
+      - results
+      - sim
+      summary: Inspect durable job counts and last failure
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      - url: http://localhost:4102
+      - url: http://localhost:4103
+      - url: http://localhost:4104
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    lane:
+                      type: string
+                    state:
+                      type: string
+                    count:
+                      type: integer
+                    error:
+                      type: string
+                      nullable: true
+                  required:
+                  - lane
+                  - state
+                  - count
+                  - error
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/events:
+    get:
+      tags:
+      - registry
+      - seating
+      - marking
+      - results
+      - sim
+      summary: Inspect event headers for an exam
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      - url: http://localhost:4102
+      - url: http://localhost:4103
+      - url: http://localhost:4104
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: trace
+        in: query
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    position:
+                      type: string
+                    source:
+                      type: string
+                    kind:
+                      type: string
+                    version:
+                      type: integer
+                    trace:
+                      type: string
+                  required:
+                  - position
+                  - source
+                  - kind
+                  - version
+                  - trace
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/faults/{lane}:
+    post:
+      tags:
+      - registry
+      - seating
+      - marking
+      - results
+      - sim
+      summary: Arm a one-shot process exit before a worker commits
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      - url: http://localhost:4102
+      - url: http://localhost:4103
+      - url: http://localhost:4104
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: lane
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                after:
+                  type: integer
+                  minimum: 1
+              required:
+              - after
+    get:
+      tags:
+      - registry
+      - seating
+      - marking
+      - results
+      - sim
+      summary: Read a fault countdown and exit counter
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      - url: http://localhost:4102
+      - url: http://localhost:4103
+      - url: http://localhost:4104
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: lane
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  countdown:
+                    type: integer
+                  fired:
+                    type: integer
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/retry:
+    post:
+      tags:
+      - registry
+      - seating
+      - marking
+      - results
+      - sim
+      summary: Requeue dead jobs after correcting the cause
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      - url: http://localhost:4102
+      - url: http://localhost:4103
+      - url: http://localhost:4104
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  retried:
+                    type: integer
+                required:
+                - retried
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /login:
+    post:
+      tags:
+      - registry
+      summary: Exchange a local demo password for a role token
+      description: 'Access: public.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                required:
+                - token
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum:
+                  - candidate
+                  - hub
+                  - admin
+                  - department
+                  - reviewer
+                password:
+                  type: string
+              required:
+              - role
+              - password
+  /exams/{exam}/applicants:
+    post:
+      tags:
+      - registry
+      summary: Register a batch in submitted order
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created:
+                    type: integer
+                  token:
+                    type: string
+                required:
+                - created
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                applicants:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Applicant'
+                  minItems: 1
+                  maxItems: 1000
+                photo:
+                  type: string
+                  format: byte
+              required:
+              - applicants
+  /exams/{exam}/candidates/{id}/token:
+    post:
+      tags:
+      - registry
+      summary: Issue a token scoped to one exam and candidate
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                required:
+                - token
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/candidates/{id}/fee:
+    get:
+      tags:
+      - registry
+      summary: Inspect applicant fee status
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fee:
+                    type: string
+                    enum:
+                    - waived
+                    - pending
+                    - paid
+                required:
+                - fee
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/candidates/{id}/pay:
+    post:
+      tags:
+      - registry
+      summary: Start or retry the same ₹500 payment order
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ref:
+                    type: string
+                required:
+                - ref
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/candidates/{id}/reconcile:
+    post:
+      tags:
+      - registry
+      summary: Reconcile callback state with a gateway status query
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayStatus'
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /gateway/callback:
+    post:
+      tags:
+      - registry
+      summary: Apply an authenticated gateway observation
+      description: 'Access: internal simulator.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ref:
+                  type: string
+                amount:
+                  type: integer
+                status:
+                  type: string
+                  enum:
+                  - success
+                  - pending
+              required:
+              - ref
+              - amount
+              - status
+  /exams/{exam}/close:
+    post:
+      tags:
+      - registry
+      summary: Freeze the eligible roster and enqueue its event batches
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                eventVersion:
+                  type: integer
+                  enum:
+                  - 1
+                  - 2
+  /exams/{exam}/candidates/{id}/objections:
+    post:
+      tags:
+      - registry
+      summary: File and pay for a question objection
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ref:
+                    type: string
+                required:
+                - ref
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shift:
+                  type: integer
+                question:
+                  type: integer
+                reason:
+                  type: string
+              required:
+              - shift
+              - question
+              - reason
+  /exams/{exam}/objections/{ref}/decide:
+    post:
+      tags:
+      - registry
+      summary: Record a decision and enqueue an upheld refund
+      description: 'Access: reviewer or admin.'
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  decision:
+                    type: string
+                required:
+                - decision
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                upheld:
+                  type: boolean
+              required:
+              - upheld
+  /exams/{exam}/centres:
+    put:
+      tags:
+      - seating
+      summary: Configure centre capacity by shift before allocation
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                centres:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Centre'
+              required:
+              - centres
+  /exams/{exam}/allocate:
+    post:
+      tags:
+      - seating
+      summary: Request deterministic allocation of the closed roster
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '202':
+          description: Accepted or still preparing
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/centres/{id}/cancel:
+    post:
+      tags:
+      - seating
+      summary: Request atomic same-shift relocation of a centre
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '202':
+          description: Accepted or still preparing
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/seats:
+    get:
+      tags:
+      - seating
+      summary: Read at most 1,000 assignments after a candidate ID
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Seat'
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/candidates/{id}/photo:
+    put:
+      tags:
+      - seating
+      summary: Replace a PNG portrait and prioritise the new card
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '202':
+          description: Accepted or still preparing
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: byte
+              required:
+              - photo
+  /exams/{exam}/candidates/{id}/card:
+    get:
+      tags:
+      - seating
+      summary: Read card progress and the current QR URL
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+        '202':
+          description: Accepted or still preparing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Card'
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/candidates/{id}/card.pdf:
+    get:
+      tags:
+      - seating
+      summary: Download the current private admit card
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /qr/{token}:
+    get:
+      tags:
+      - seating
+      summary: Check a card without disclosing personal data
+      description: 'Access: public.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                required:
+                - valid
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+  /exams/{exam}/attendance/{id}:
+    put:
+      tags:
+      - marking
+      summary: Apply a monotonic attendance observation
+      description: 'Access: hub or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - present
+                  - absent
+                seq:
+                  type: integer
+              required:
+              - status
+              - seq
+  /exams/{exam}/batches/{batch}:
+    put:
+      tags:
+      - marking
+      summary: Declare a content-addressed sheet manifest
+      description: 'Access: hub or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: batch
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sheets:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Manifest'
+              required:
+              - sheets
+  /exams/{exam}/uploads/{id}:
+    get:
+      tags:
+      - marking
+      summary: Find acknowledged parts and review state
+      description: 'Access: hub, reviewer or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  hash:
+                    type: string
+                    pattern: ^[a-f0-9]{64}$
+                  parts:
+                    type: integer
+                  state:
+                    type: string
+                  reason:
+                    type: string
+                    nullable: true
+                  attendance:
+                    type: string
+                    nullable: true
+                  flag:
+                    type: string
+                    nullable: true
+                  received:
+                    type: array
+                    items:
+                      type: integer
+                required:
+                - hash
+                - parts
+                - state
+                - reason
+                - attendance
+                - flag
+                - received
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/uploads/{id}/parts/{part}:
+    put:
+      tags:
+      - marking
+      summary: Store a zero-indexed part of up to 64 KiB
+      description: 'Access: hub or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: part
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: string
+                  format: byte
+              required:
+              - data
+  /exams/{exam}/review:
+    get:
+      tags:
+      - marking
+      summary: List up to 1,000 review items, corrupt scans and absent sheets
+      description: 'Access: reviewer or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      pattern: ^[A-Za-z0-9_-]{1,64}$
+                    state:
+                      type: string
+                    reason:
+                      type: string
+                      nullable: true
+                    attendance:
+                      type: string
+                      nullable: true
+                  required:
+                  - id
+                  - state
+                  - reason
+                  - attendance
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/review/{id}:
+    put:
+      tags:
+      - marking
+      summary: Transcribe an ambiguous image
+      description: 'Access: reviewer or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                answers:
+                  $ref: '#/components/schemas/Answers'
+              required:
+              - answers
+  /exams/{exam}/candidates/{id}/sheet.png:
+    get:
+      tags:
+      - marking
+      summary: Fetch the private scan image
+      description: 'Access: candidate owner, reviewer or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/keys/{version}:
+    put:
+      tags:
+      - marking
+      summary: Install one immutable key covering all three papers
+      description: 'Access: reviewer or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                papers:
+                  type: object
+                  properties:
+                    '1':
+                      $ref: '#/components/schemas/Paper'
+                    '2':
+                      $ref: '#/components/schemas/Paper'
+                    '3':
+                      $ref: '#/components/schemas/Paper'
+                  required:
+                  - '1'
+                  - '2'
+                  - '3'
+                final:
+                  type: boolean
+                reason:
+                  type: string
+              required:
+              - papers
+              - final
+              - reason
+  /exams/{exam}/progress:
+    get:
+      tags:
+      - marking
+      summary: Read per-version completed score counts
+      description: 'Access: reviewer or admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    version:
+                      type: integer
+                    scored:
+                      type: integer
+                  required:
+                  - version
+                  - scored
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/releases:
+    post:
+      tags:
+      - marking
+      summary: Prepare a complete, numbered result revision
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '202':
+          description: Accepted or still preparing
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Release'
+  /exams/{exam}/clock:
+    put:
+      tags:
+      - results
+      summary: Set or advance the exam-specific demonstration clock
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4104
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                now:
+                  type: string
+                  format: date-time
+              required:
+              - now
+  /exams/{exam}/candidates/{id}/result:
+    get:
+      tags:
+      - results
+      summary: Read the latest released mark and its provenance
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4104
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/candidates/{id}/history:
+    get:
+      tags:
+      - results
+      summary: Read all publicly released revisions for one candidate
+      description: 'Access: candidate owner or admin.'
+      servers:
+      - url: http://localhost:4104
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    revision:
+                      type: integer
+                    reason:
+                      type: string
+                    opens:
+                      type: string
+                      format: date-time
+                    normalisation:
+                      type: object
+                      additionalProperties: true
+                    data:
+                      $ref: '#/components/schemas/Mark'
+                  required:
+                  - revision
+                  - reason
+                  - opens
+                  - normalisation
+                  - data
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/selections/{token}:
+    get:
+      tags:
+      - results
+      summary: Validate the current selection token
+      description: 'Access: public.'
+      servers:
+      - url: http://localhost:4104
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                required:
+                - valid
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security: []
+  /exams/{exam}/departments/{dept}:
+    get:
+      tags:
+      - results
+      summary: Read selected candidates for the authorised department
+      description: 'Access: department demo-dept or admin.'
+      servers:
+      - url: http://localhost:4104
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dept
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    rank:
+                      type: integer
+                    token:
+                      type: string
+                  required:
+                  - id
+                  - rank
+                  - token
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/deliveries:
+    get:
+      tags:
+      - results
+      summary: List up to 1,000 candidate and department delivery records
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4104
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    notice:
+                      type: string
+                    id:
+                      type: string
+                    channel:
+                      type: string
+                    state:
+                      type: string
+                  required:
+                  - notice
+                  - id
+                  - channel
+                  - state
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/rebuild:
+    post:
+      tags:
+      - results
+      summary: Atomically replace the result projection from retained history
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4104
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/options:
+    put:
+      tags:
+      - sim
+      summary: Set persistent failure switches for one exam
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VendorOptions'
+  /gateway/{ref}:
+    put:
+      tags:
+      - sim
+      summary: Debit an idempotent payment order
+      description: 'Access: internal registry.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ref:
+                    type: string
+                  status:
+                    type: string
+                required:
+                - ref
+                - status
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                exam:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                amount:
+                  type: integer
+              required:
+              - exam
+              - amount
+    get:
+      tags:
+      - sim
+      summary: Read simulated gateway evidence and ledger movements
+      description: 'Access: admin or internal registry.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayStatus'
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /gateway/{ref}/replay:
+    post:
+      tags:
+      - sim
+      summary: Redeliver a previous success callback
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /gateway/{ref}/refund:
+    put:
+      tags:
+      - sim
+      summary: Credit an idempotent refund
+      description: 'Access: internal finance worker.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  refunded:
+                    type: boolean
+                required:
+                - refunded
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /hub/generate:
+    post:
+      tags:
+      - sim
+      summary: Generate a synthetic 150-row OMR PNG
+      description: 'Access: hub or admin.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: string
+                    format: byte
+                  hash:
+                    type: string
+                    pattern: ^[a-f0-9]{64}$
+                required:
+                - data
+                - hash
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                answers:
+                  $ref: '#/components/schemas/Answers'
+              required:
+              - answers
+  /exams/{exam}/hub/upload:
+    post:
+      tags:
+      - sim
+      summary: Generate, interrupt or resume a two-part upload
+      description: 'Access: hub or admin.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+                  hash:
+                    type: string
+                    pattern: ^[a-f0-9]{64}$
+                required:
+                - state
+                - hash
+        '202':
+          description: Accepted or still preparing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+                  hash:
+                    type: string
+                    pattern: ^[a-f0-9]{64}$
+                required:
+                - state
+                - hash
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                batch:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                answers:
+                  $ref: '#/components/schemas/Answers'
+                breakAfterFirst:
+                  type: boolean
+              required:
+              - id
+              - batch
+              - answers
+  /vendors/{channel}:
+    put:
+      tags:
+      - sim
+      summary: Submit one SMS or WhatsApp message by idempotency key
+      description: 'Access: internal delivery worker.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: channel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted:
+                    type: boolean
+                  limited:
+                    type: boolean
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                exam:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                key:
+                  type: string
+              required:
+              - exam
+              - key
+  /receipts/{channel}:
+    get:
+      tags:
+      - sim
+      summary: Poll a simulated vendor receipt
+      description: 'Access: internal delivery worker.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: channel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: key
+        in: query
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  delivered:
+                    type: boolean
+                required:
+                - delivered
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /departments/{dept}:
+    post:
+      tags:
+      - sim
+      summary: Receive an HMAC-signed selection revision
+      description: 'Access: signed department notification.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: dept
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - departmentSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                exam:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                department:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                revision:
+                  type: integer
+                event:
+                  type: string
+                notice:
+                  type: string
+              required:
+              - exam
+              - department
+              - revision
+              - event
+              - notice
+  /exams/{exam}/rebuild-cards:
+    post:
+      tags:
+      - seating
+      summary: Rebuild card and QR status from local issuance history
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4102
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '204':
+          description: Completed
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /exams/{exam}/outages:
+    get:
+      tags:
+      - sim
+      summary: Inspect failed department delivery attempts
+      description: 'Access: admin.'
+      servers:
+      - url: http://localhost:4105
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+        description: Optional caller correlation ID.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    department:
+                      type: string
+                    revision:
+                      type: integer
+                    attempts:
+                      type: integer
+        default:
+          description: 400 invalid input, 401 invalid authentication, 403 access denied, 404 unavailable, 409
+            conflicting state, 502 upstream simulator failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    departmentSignature:
+      type: apiKey
+      in: header
+      name: X-Signature
+  schemas:
+    Applicant:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        dob:
+          type: string
+          format: date
+        preferences:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+          minItems: 3
+          maxItems: 3
+          uniqueItems: true
+        need:
+          type: string
+          enum:
+          - standard
+          - ground
+          - scribe
+        waived:
+          type: boolean
+      required:
+      - id
+      - dob
+      - preferences
+      - need
+    Centre:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        district:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        shift:
+          type: integer
+          minimum: 1
+          maximum: 3
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 1200
+        ground:
+          type: integer
+        scribe:
+          type: integer
+      required:
+      - id
+      - district
+      - shift
+      - capacity
+      - ground
+      - scribe
+    Seat:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        centre:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        shift:
+          type: integer
+        seat:
+          type: integer
+        version:
+          type: integer
+      required:
+      - id
+      - centre
+      - shift
+      - seat
+      - version
+    Card:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+          - awaiting_allocation
+          - generating
+          - ready
+        centre:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        shift:
+          type: integer
+        seat:
+          type: integer
+        version:
+          type: integer
+        qr:
+          type: string
+          nullable: true
+      required:
+      - state
+    Manifest:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        parts:
+          type: integer
+          minimum: 1
+          maximum: 16
+      required:
+      - id
+      - hash
+      - parts
+    Paper:
+      type: array
+      items:
+        type: string
+        pattern: ^(DROP|[ABCD]{1,4})$
+      minItems: 150
+      maxItems: 150
+    Answers:
+      type: string
+      pattern: ^[ABCD-]{150}$
+    Release:
+      type: object
+      properties:
+        revision:
+          type: integer
+        version:
+          type: integer
+        opens:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        shifts:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              mean:
+                type: number
+              sd:
+                type: number
+            required:
+            - mean
+            - sd
+        posts:
+          type: array
+          items:
+            type: object
+            properties:
+              department:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+              seats:
+                type: integer
+            required:
+            - department
+            - seats
+      required:
+      - revision
+      - version
+      - opens
+      - reason
+    Mark:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,64}$
+        shift:
+          type: integer
+        rank:
+          type: integer
+        raw:
+          type: number
+        normalised:
+          type: number
+        wrong:
+          type: integer
+        sheetHash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        keyVersion:
+          type: integer
+        normalisationVersion:
+          type: integer
+        keyReason:
+          type: string
+        previousRaw:
+          type: number
+          nullable: true
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              question:
+                type: integer
+              answer:
+                type: string
+              before:
+                type: string
+              after:
+                type: string
+              delta:
+                type: number
+            required:
+            - question
+            - answer
+            - before
+            - after
+            - delta
+        department:
+          type: string
+          nullable: true
+        selectionToken:
+          type: string
+          nullable: true
+      required:
+      - id
+      - shift
+      - rank
+      - raw
+      - normalised
+      - wrong
+      - sheetHash
+      - keyVersion
+      - normalisationVersion
+      - keyReason
+      - previousRaw
+      - changes
+      - department
+      - selectionToken
+    Result:
+      allOf:
+      - $ref: '#/components/schemas/Mark'
+      - type: object
+        properties:
+          revision:
+            type: integer
+          reason:
+            type: string
+          normalisation:
+            type: object
+            additionalProperties: true
+        required:
+        - revision
+        - reason
+        - normalisation
+    GatewayStatus:
+      type: object
+      properties:
+        ref:
+          type: string
+        amount:
+          type: integer
+        refunded:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - pending
+          - success
+        ledger:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - charge
+                - refund
+              amount:
+                type: integer
+            required:
+            - kind
+            - amount
+      required:
+      - ref
+      - amount
+      - refunded
+      - status
+      - ledger
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        trace:
+          type: string
+      required:
+      - error
+    VendorOptions:
+      type: object
+      properties:
+        timeout:
+          type: boolean
+        queryPending:
+          type: boolean
+        callbackCopies:
+          type: integer
+          minimum: 0
+          maximum: 5
+        smsDropPercent:
+          type: number
+        waDelaySeconds:
+          type: number
+        departmentDown:
+          type: boolean

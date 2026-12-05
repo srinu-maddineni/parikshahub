@@ -4,6 +4,6 @@ COPY package*.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
-RUN mkdir -p /app/object-data /app/keys && chown node:node /app/object-data /app/keys
+RUN mkdir -p /app/keys && chown -R node:node /app/keys /app/dist
 USER node
 CMD ["node", "dist/main.js"]
