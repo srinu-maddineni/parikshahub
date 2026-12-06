@@ -43,6 +43,7 @@ export async function resultEvent(c: Tx, e: Event, replay = false) {
     return;
   }
   if (e.kind !== "result.sealed") return;
+  await lock(c, e.exam);
   const count = (
     await c.query(
       "SELECT count(*)::int AS n FROM marks WHERE exam=$1 AND revision=$2",
@@ -61,9 +62,12 @@ export async function resultEvent(c: Tx, e: Event, replay = false) {
   if (replay) return;
   const notice = "result/" + p.revision;
   await c.query(
-    `INSERT INTO jobs(lane,exam,job_key,payload,trace)
-    SELECT 'delivery',$1,$3||'/'||id,jsonb_build_object('notice',$3::text,'revision',$2::int,'id',id,'primary',CASE WHEN (data->>'rank')::int>150000 THEN 'whatsapp' ELSE 'sms' END),$4 FROM marks WHERE exam=$1 AND revision=$2 ON CONFLICT DO NOTHING`,
-    [e.exam, p.revision, notice, e.trace],
+    `INSERT INTO jobs(lane,exam,job_key,payload,trace,due)
+    SELECT 'delivery',$1,$3||'/batch/'||channel||'/'||batch,jsonb_build_object('notice',$3::text,'revision',$2::int,'ids',jsonb_agg(id ORDER BY id),'primary',channel),$4,now()+greatest(interval '0', $5::timestamptz - ${clockSql})
+    FROM (SELECT id,channel,(row_number() OVER(PARTITION BY channel ORDER BY id)-1)/(CASE WHEN channel='sms' THEN 100 ELSE 250 END) AS batch
+      FROM (SELECT id,CASE WHEN (data->>'rank')::int>150000 THEN 'whatsapp' ELSE 'sms' END AS channel FROM marks WHERE exam=$1 AND revision=$2) recipients) batches
+    GROUP BY channel,batch ORDER BY batch,channel ON CONFLICT DO NOTHING`,
+    [e.exam, p.revision, notice, e.trace, p.opens],
   );
   // Include departments which lost their final selected candidate.
   const depts = (
@@ -84,6 +88,11 @@ export async function resultEvent(c: Tx, e: Event, replay = false) {
     );
 }
 export function results(app: App) {
+  app.get("/exams/:exam/active-revision", async (r, s) => {
+    allow(r, "internal");
+    const row = (await db.query(active, [r.params.exam])).rows[0];
+    s.json({ revision: row?.revision ?? 0 });
+  });
   app.put("/exams/:exam/clock", async (r, s) => {
     allow(r, "admin");
     check(process.env.DEMO_CONTROLS === "1", 404, "Clock disabled");
@@ -166,7 +175,10 @@ export function results(app: App) {
   app.get("/exams/:exam/departments/:dept", async (r, s) => {
     const who = allow(r, "admin", "department");
     check(
-      who.role === "admin" || r.params.dept === "demo-dept",
+      who.role === "admin" ||
+        (who.id
+          ? who.id === r.params.dept && who.exam === r.params.exam
+          : r.params.dept === "demo-dept"),
       403,
       "Department access denied",
     );
@@ -254,10 +266,47 @@ export async function deliveryJob(c: Tx, j: Job) {
       },
       body,
       signal: AbortSignal.timeout(5000),
+    }).catch(() => {
+      throw new Defer(30);
     });
-    if (response.status === 503) throw new Defer(5);
+    if (
+      response.status >= 500 ||
+      response.status === 429 ||
+      response.status === 408
+    )
+      throw new Defer(5);
     check(response.ok, 502, "Department failed");
     await record(c, j, dept, "department", "delivered");
+    return;
+  }
+  if (Array.isArray(j.payload.ids)) {
+    const ids: string[] = j.payload.ids;
+    const send = async (channel: string, recipients: string[]) => {
+      const prefix = j.exam + "/" + notice + "/";
+      const response = await internal(
+        base + "/vendors/" + channel + "/batch",
+        "PUT",
+        { exam: j.exam, keys: recipients.map((id) => prefix + id) },
+        j.trace,
+      );
+      if (response.limited) throw new Defer(1);
+      const confirmed = new Set<string>(response.confirmed);
+      const rows = recipients.map((id) => ({
+        id,
+        state: confirmed.has(prefix + id) ? "delivered" : "unconfirmed",
+      }));
+      await c.query(
+        "INSERT INTO delivery SELECT $1,$2,id,$3,state FROM jsonb_to_recordset($4) r(id text,state text) ON CONFLICT(exam,notice,id,channel) DO UPDATE SET state=excluded.state",
+        [j.exam, notice, channel, JSON.stringify(rows)],
+      );
+      return rows
+        .filter((row) => row.state === "unconfirmed")
+        .map((row) => row.id);
+    };
+    const remaining =
+      j.payload.primary === "sms" ? await send("sms", ids) : ids;
+    if (remaining.length && (await send("whatsapp", remaining)).length)
+      throw new Defer(2);
     return;
   }
   const key = [j.exam, notice, id].join("/");

@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { name } from "./domain.js";
 import { check, Problem, db, owner } from "./store.js";
+let signingKey: string | undefined;
 const secret = () =>
-  process.env.SIGNING_SECRET || readFileSync("/app/keys/signing", "utf8");
+  (signingKey ??=
+    process.env.SIGNING_SECRET || readFileSync("/app/keys/signing", "utf8"));
 export function sign(value: string) {
   return createHmac("sha256", secret()).update(value).digest("base64url");
 }

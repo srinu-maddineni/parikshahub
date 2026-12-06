@@ -209,11 +209,12 @@ export function scans(app: App) {
   });
   app.get("/exams/:exam/review", async (r, s) => {
     allow(r, "reviewer", "admin");
+    const after = r.query.after === undefined ? "" : name.parse(r.query.after);
     s.json(
       (
         await db.query(
-          `SELECT s.id,state,reason,attendance FROM sheets s JOIN candidates USING(exam,id) WHERE exam=$1 AND (state IN ('review','corrupt') OR attendance='absent') ORDER BY id LIMIT 1000`,
-          [r.params.exam],
+          `SELECT s.id,state,reason,attendance FROM sheets s JOIN candidates USING(exam,id) WHERE exam=$1 AND s.id>$2 AND (state IN ('review','corrupt') OR attendance='absent') ORDER BY id LIMIT 1000`,
+          [r.params.exam, after],
         )
       ).rows,
     );
@@ -237,6 +238,61 @@ export function scans(app: App) {
     });
     s.sendStatus(204);
   });
+  app.put("/exams/:exam/review/:id/rescan", async (r, s) => {
+    allow(r, "hub", "reviewer", "admin");
+    const { exam, id } = r.params;
+    const { data, previousHash } = z
+      .object({
+        data: z.base64().max(1398104),
+        previousHash: z.string().regex(/^[a-f0-9]{64}$/),
+      })
+      .parse(r.body);
+    const bytes = Buffer.from(data, "base64"),
+      hash = digest(bytes);
+    await tx(async (c) => {
+      await mutable(c, exam);
+      const old = (
+        await c.query(
+          "SELECT state,hash FROM sheets WHERE exam=$1 AND id=$2 FOR UPDATE",
+          [exam, id],
+        )
+      ).rows[0];
+      check(old, 404, "Unknown sheet");
+      if (old.hash === hash && old.state !== "corrupt") return;
+      check(
+        old.state === "corrupt" && old.hash === previousHash,
+        409,
+        "Current corrupt scan required",
+      );
+      let value: string | null = null,
+        reason: string | null = null;
+      try {
+        value = readSheet(bytes);
+      } catch (e) {
+        reason = (e as Error).message;
+        check(
+          reason.startsWith("Multiple bubbles"),
+          400,
+          "Replacement scan is corrupt",
+        );
+      }
+      const key = "sheets/" + hash + ".png";
+      await put(key, bytes, "image/png");
+      await c.query(
+        "UPDATE sheets SET hash=$3,object_key=$4,state=$5,answers=$6,reason=$7 WHERE exam=$1 AND id=$2",
+        [exam, id, hash, key, value ? "ready" : "review", value, reason],
+      );
+      await emit(
+        c,
+        exam,
+        "sheet.replaced",
+        { id, previousHash, hash },
+        trace(r),
+      );
+      if (value) await scheduleSheet(c, exam, id, trace(r));
+    });
+    s.sendStatus(204);
+  });
   app.get("/exams/:exam/candidates/:id/sheet.png", async (r, s) => {
     const who = allow(r, "reviewer", "candidate", "admin");
     if (who.role === "candidate") personal(r);
@@ -251,7 +307,9 @@ export function scans(app: App) {
   });
 }
 export async function scanJob(c: Tx, j: Job) {
-  await lock(c, j.exam);
+  await c.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [
+    j.exam,
+  ]);
   const id = j.payload.id;
   const sheet = (
     await c.query("SELECT * FROM sheets WHERE exam=$1 AND id=$2 FOR UPDATE", [

@@ -15,9 +15,14 @@ x-env: &env
   S3_SECRET_KEY: S3RVER
   SIM_URL: http://sim:4100
   REGISTRY_URL: http://registry:4100
+  RESULTS_URL: http://results:4100
   PUBLIC_SEATING_URL: http://localhost:4102
   DEMO_CONTROLS: "1"
 services:
+  portal:
+    build: ./frontend
+    ports: ["127.0.0.1:5173:8080"]
+    restart: unless-stopped
   postgres:
     image: postgres:16-alpine
     environment:
@@ -34,7 +39,7 @@ services:
     image: redis:7-alpine
   objects:
     image: chrislusf/seaweedfs:3.97
-    command: ["server","-s3","-s3.port=9000","-dir=/data","-ip=objects","-volume.max=4","-master.volumeSizeLimitMB=128","-s3.config=/etc/exam-s3.json"]
+    command: ["server","-s3","-s3.port=9000","-dir=/data","-ip=objects","-volume.max=${OBJECT_VOLUME_COUNT:-128}","-master.volumeSizeLimitMB=128","-s3.config=/etc/exam-s3.json"]
     volumes:
       - objects:/data
       - ./db/object-store.json:/etc/exam-s3.json:ro

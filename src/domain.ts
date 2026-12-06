@@ -94,11 +94,124 @@ export function allocate(
         }
       }
   if (assigned.size !== candidates.length)
-    throw new Error(
-      "Insufficient compatible seats for " +
-        (candidates.length - assigned.size) +
-        " candidates",
-    );
+    return completeAllocation(orderedPeople, ordered, taken, assigned);
+  return [...assigned.values()];
+}
+
+// Follow alternating paths between seat pools. Candidates with identical needs
+// and preferences can move as a group; the search graph stays small on a large roster.
+function completeAllocation(
+  people: Candidate[],
+  centres: Centre[],
+  occupied: Set<string>,
+  assigned: Map<string, Seat>,
+): Seat[] {
+  type Slot = Omit<Seat, "id">;
+  type Group = {
+    options: string[];
+    members: Candidate[];
+    placements: Map<string, Candidate[]>;
+  };
+  const groups = new Map<string, Group>();
+  const residents = new Map<string, Set<Group>>();
+  const available = new Map<string, Slot[]>();
+  const byCentre = new Map(centres.map((c) => [c.id + "/" + c.shift, c]));
+  const occupiedByPlan = new Set(occupied);
+  const pool = (c: Centre, seat: number) =>
+    c.district + "/" + (seat <= c.scribe ? 2 : seat <= c.ground ? 1 : 0);
+  for (const p of people) {
+    const key = [p.need, ...p.preferences].join("/");
+    let group = groups.get(key);
+    if (!group) {
+      const min = p.need === "scribe" ? 2 : p.need === "ground" ? 1 : 0;
+      const options = p.preferences.flatMap((d) =>
+        [0, 1, 2].filter((t) => t >= min).map((t) => d + "/" + t),
+      );
+      group = { options, members: [], placements: new Map() };
+      groups.set(key, group);
+    }
+    const s = assigned.get(p.id);
+    if (!s) {
+      group.members.push(p);
+      continue;
+    }
+    const bucket = pool(byCentre.get(s.centre + "/" + s.shift)!, s.seat);
+    if (!group.placements.has(bucket)) group.placements.set(bucket, []);
+    group.placements.get(bucket)!.push(p);
+    if (!residents.has(bucket)) residents.set(bucket, new Set());
+    residents.get(bucket)!.add(group);
+    occupiedByPlan.add([s.centre, s.shift, s.seat].join("/"));
+  }
+  for (const c of centres)
+    for (let seat = 1; seat <= c.capacity; seat++) {
+      if (occupiedByPlan.has([c.id, c.shift, seat].join("/"))) continue;
+      const bucket = pool(c, seat);
+      if (!available.has(bucket)) available.set(bucket, []);
+      available.get(bucket)!.push({ centre: c.id, shift: c.shift, seat });
+    }
+  for (const slots of available.values()) slots.reverse();
+  for (const first of groups.values())
+    while (first.members.length) {
+      const queue = [first],
+        seen = new Set(queue);
+      const parents = new Map<Group, string>();
+      const via = new Map<string, Group>();
+      let terminal: string | undefined;
+      for (let i = 0; i < queue.length && !terminal; i++) {
+        const g = queue[i];
+        for (const b of g.options) {
+          if (via.has(b)) continue;
+          via.set(b, g);
+          if (available.get(b)?.length) {
+            terminal = b;
+            break;
+          }
+          for (const resident of residents.get(b) ?? []) {
+            if (seen.has(resident) || !resident.placements.get(b)?.length)
+              continue;
+            seen.add(resident);
+            parents.set(resident, b);
+            queue.push(resident);
+          }
+        }
+      }
+      if (!terminal)
+        throw Error(
+          "Insufficient compatible seats for " +
+            (people.length - assigned.size) +
+            " candidates",
+        );
+      let count = Math.min(
+        available.get(terminal)!.length,
+        first.members.length,
+      );
+      let g = via.get(terminal)!;
+      while (g !== first) {
+        const b = parents.get(g)!;
+        count = Math.min(count, g.placements.get(b)!.length);
+        g = via.get(b)!;
+      }
+      for (let i = 0; i < count; i++) {
+        let b = terminal,
+          slot = available.get(b)!.pop()!;
+        for (;;) {
+          const mover = via.get(b)!;
+          const from = parents.get(mover);
+          const p = from
+            ? mover.placements.get(from)!.pop()!
+            : first.members.pop()!;
+          const old = assigned.get(p.id);
+          assigned.set(p.id, { ...slot, id: p.id });
+          if (!mover.placements.has(b)) mover.placements.set(b, []);
+          mover.placements.get(b)!.push(p);
+          if (!residents.has(b)) residents.set(b, new Set());
+          residents.get(b)!.add(mover);
+          if (!from) break;
+          b = from;
+          slot = old!;
+        }
+      }
+    }
   return [...assigned.values()];
 }
 function compare(a: string, b: string) {

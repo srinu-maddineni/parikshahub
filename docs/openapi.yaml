@@ -325,11 +325,191 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /exams/{exam}:
+    put:
+      tags:
+      - registry
+      summary: Create an open exam (admin)
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Invalid input, credentials, or resource state
+  /exams/{exam}/register:
+    post:
+      tags:
+      - registry
+      summary: Create a candidate account and submit an application
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - token
+                properties:
+                  token:
+                    type: string
+        default:
+          description: Invalid input, credentials, or resource state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                dob:
+                  type: string
+                  format: date
+                preferences:
+                  type: array
+                  items:
+                    type: string
+                    pattern: ^[A-Za-z0-9_-]{1,64}$
+                  minItems: 3
+                  maxItems: 3
+                  uniqueItems: true
+                need:
+                  type: string
+                  enum:
+                  - standard
+                  - ground
+                  - scribe
+                password:
+                  type: string
+                  format: password
+                  minLength: 12
+                  maxLength: 128
+              required:
+              - id
+              - dob
+              - preferences
+              - need
+              - password
+              additionalProperties: false
+      security: []
+  /exams/{exam}/departments/{dept}/token:
+    post:
+      tags:
+      - registry
+      summary: Issue an exam-scoped department token (admin)
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: dept
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - token
+                properties:
+                  token:
+                    type: string
+        default:
+          description: Invalid input, credentials, or resource state
+  /exams/{exam}/candidates/{id}/waiver:
+    put:
+      tags:
+      - registry
+      summary: Approve a fee waiver before payment starts (admin)
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Invalid input, credentials, or resource state
+  /exams/{exam}/review/{id}/rescan:
+    put:
+      tags:
+      - marking
+      summary: Replace a corrupt scan (hub, reviewer or admin)
+      servers:
+      - url: http://localhost:4103
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Success
+        default:
+          description: Invalid input, credentials, or resource state
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - previousHash
+              - data
+              properties:
+                previousHash:
+                  type: string
+                  pattern: ^[a-f0-9]{64}$
+                data:
+                  type: string
+                  format: byte
+                  maxLength: 1398104
   /login:
     post:
       tags:
       - registry
-      summary: Exchange a local demo password for a role token
+      summary: Sign in with an individual candidate account or a configured role
       description: 'Access: public.'
       servers:
       - url: http://localhost:4101
@@ -374,6 +554,11 @@ paths:
                   - admin
                   - department
                   - reviewer
+                exam:
+                  type: string
+                  description: Required with id for individual candidate login.
+                id:
+                  type: string
                 password:
                   type: string
               required:
@@ -608,6 +793,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ref:
+                  type: string
+                  description: Candidate-owned order reference. Defaults to the exam fee.
+  /exams/{exam}/objections:
+    get:
+      tags:
+      - registry
+      summary: Review staff list of objections for an exam
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        schema:
+          type: string
+        description: Last objection reference from the previous page.
+      responses:
+        '200':
+          description: Up to 100 objections in reference order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    ref:
+                      type: string
+                    id:
+                      type: string
+                    shift:
+                      type: integer
+                    question:
+                      type: integer
+                    reason:
+                      type: string
+                    decision:
+                      type: string
+                      nullable: true
+                    paid:
+                      type: boolean
+                    refunded:
+                      type: boolean
   /gateway/callback:
     post:
       tags:
@@ -694,6 +933,55 @@ paths:
                   - 1
                   - 2
   /exams/{exam}/candidates/{id}/objections:
+    get:
+      tags:
+      - registry
+      summary: Candidate-owned objections and payment status
+      servers:
+      - url: http://localhost:4101
+      parameters:
+      - name: exam
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        schema:
+          type: string
+        description: Last objection reference from the previous page.
+      responses:
+        '200':
+          description: Up to 100 objections in reference order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    ref:
+                      type: string
+                    id:
+                      type: string
+                    shift:
+                      type: integer
+                    question:
+                      type: integer
+                    reason:
+                      type: string
+                    decision:
+                      type: string
+                      nullable: true
+                    paid:
+                      type: boolean
+                    refunded:
+                      type: boolean
     post:
       tags:
       - registry
@@ -1344,6 +1632,7 @@ paths:
       servers:
       - url: http://localhost:4103
       parameters:
+      - {name: after, in: query, schema: {type: string}, description: Last candidate ID on the preceding page.}
       - name: exam
         in: path
         required: true
@@ -1798,7 +2087,7 @@ paths:
       tags:
       - results
       summary: Read selected candidates for the authorised department
-      description: 'Access: department demo-dept or admin.'
+      description: 'Access: the department owning the token for this exam, the demo department for demo-dept, or admin.'
       servers:
       - url: http://localhost:4104
       parameters:

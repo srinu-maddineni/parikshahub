@@ -85,7 +85,9 @@ export async function consume(fn: Consume) {
 export async function work(lane: string, handler: Work) {
   return tx(async (c) => {
     const picked = await c.query(
-      "SELECT * FROM jobs WHERE lane=$1 AND state='pending' AND due<=now() ORDER BY priority DESC,id FOR UPDATE SKIP LOCKED LIMIT 1",
+      "SELECT * FROM jobs WHERE lane=$1 AND state='pending' AND due<=now() ORDER BY priority DESC," +
+        (lane === "delivery" ? "due,id" : "id") +
+        " FOR UPDATE SKIP LOCKED LIMIT 1",
       [lane],
     );
     if (!picked.rowCount) return false;

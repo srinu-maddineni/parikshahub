@@ -2,6 +2,30 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { allocate, grade, readSheet, sheetImage } from "../dist/domain.js";
 import { rng } from "../tools/client.mjs";
+test("a compatible alternate district keeps scarce seats available", () => {
+  const candidates = Array.from({ length: 400 }, (_, i) => ({
+    id: "c" + i,
+    applied: i,
+    need: "standard",
+    preferences: i < 200 ? ["A", "B", "C"] : ["A", "C", "D"],
+  }));
+  const centres = ["A", "B"].map((id) => ({
+    id,
+    district: id,
+    capacity: 200,
+    ground: 0,
+    scribe: 0,
+    shift: 1,
+  }));
+  const rows = allocate(candidates, centres);
+  assert.deepEqual(
+    rows,
+    allocate([...candidates].reverse(), [...centres].reverse()),
+  );
+  assert.equal(new Set(rows.map((s) => s.centre + "/" + s.seat)).size, 400);
+  for (const s of rows)
+    assert.equal(s.centre, Number(s.id.slice(1)) < 200 ? "B" : "A");
+});
 test("raw marks preserve quarter points, multiple answers, blanks and dropped questions", () => {
   const key = Array(150).fill("A");
   key[0] = "BC";

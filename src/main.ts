@@ -28,7 +28,17 @@ if (lane) {
   };
   if (!handlers[lane]) throw Error("Unknown worker " + lane);
   console.log("Worker started", lane);
-  await loop(() => work(lane, handlers[lane]));
+  const concurrency = Number(
+    process.env.WORKER_CONCURRENCY ??
+      (["delivery", "cards", "scores", "scans"].includes(lane) ? 3 : 1),
+  );
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 6)
+    throw Error("WORKER_CONCURRENCY must be 1 through 6");
+  await Promise.all(
+    Array.from({ length: concurrency }, () =>
+      loop(() => work(lane, handlers[lane])),
+    ),
+  );
 } else {
   const app = base();
   ops(app);

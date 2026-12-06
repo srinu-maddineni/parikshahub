@@ -15,6 +15,7 @@ Broker envelopes contain `position` (monotonic bigint), `id` (UUID), `source`, `
 | seats.assigned | Seating → marking | `rows[]` containing candidate `id,shift,dob` |
 | seats.closed | Seating → marking | `count` in the allocated cohort |
 | card.reissued | Card worker → results delivery | `id,version` |
+| sheet.replaced | Marking → operator audit | Candidate ID, previous manifest hash and replacement image hash |
 | sheet.flagged | Scan worker → operator audit | `id,reason,state`; the marking review endpoint lists the actionable item |
 | key.versioned | Marking → audit | `version,final,reason`; key rows remain immutable |
 | result.batch | Publisher → results | `revision,rows[]`; every row includes candidate ID, rank, marks, image hash, key version, normalisation version, question deltas and selection |
@@ -32,9 +33,9 @@ All listed events use wire version 1 except the two supported roster representat
 | scans | Marking | candidate | Reassemble immutable parts, verify hash, decode or quarantine |
 | scores | Marking | candidate/key version/attendance sequence | Score an eligible sheet with unique candidate/key output |
 | publisher | Marking | revision | Check final coverage, normalise all shifts, rank, stage and seal |
-| delivery | Results | notice/recipient | Await opening time, send or retry candidate and department messages |
+| delivery | Results | notice/channel/batch for new result releases, notice/recipient for older jobs | Await opening time, send or retry candidate and department messages |
 
-Workers claim one job with `FOR UPDATE SKIP LOCKED`. The row stays locked until side effects and completion commit. Database disconnect releases the lock after process death. Jobs are unique by lane, exam and key. Failed work rolls back to a savepoint. After eight failed attempts the row is dead. Delays double from one second up to a minute. Staff can inspect counts and requeue dead jobs via the owning service. A vendor throttle, future publication, delayed receipt or department 503 reschedules the same durable job without consuming its failure budget. Reissued cards have priority 10, changed photos priority 20 and bulk cards priority zero. Each worker process has one outstanding job.
+Workers claim one job with `FOR UPDATE SKIP LOCKED`. The row stays locked until side effects and completion commit. Database disconnect releases the lock after process death. Jobs are unique by lane, exam and key. Failed work rolls back to a savepoint. After eight failed attempts the row is dead. Delays double from one second up to a minute. Staff can inspect counts and requeue dead jobs via the owning service. A vendor throttle, future publication, delayed receipt or temporary department outage reschedules the same durable job without consuming its failure budget. Reissued cards have priority 10, changed photos priority 20 and bulk cards priority zero. Card, scan, score and delivery workers each run three concurrent jobs by default. Set WORKER_CONCURRENCY from 1 to 6 per process. New notification jobs group at most 100 SMS recipients or 250 WhatsApp recipients. Each recipient keeps its own idempotency key and receipt.
 
 Admit-card changes also append a service-local issuance history and update the card/QR lookup table in the seat transaction. Rebuilding that table from issuance history locks out competing projection writes until the replacement commits. Merit reconstruction reads the retained broker journal up to the committed cursor and atomically replaces only the requested exam. Replays suppress notification side effects.
 

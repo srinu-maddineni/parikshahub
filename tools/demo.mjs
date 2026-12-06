@@ -11,6 +11,7 @@ await until("API readiness", async () => {
   }
 });
 const f = await fixture({ exam: "demo", size: 6, demo: true });
+await api("registry","/exams/recruitment","PUT",{},f.admin,204);
 if ((await f.lookup("demo-001", [200, 404])).status !== 200) {
   const progress = (await f.call("marking", "/progress")).data;
   if (

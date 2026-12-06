@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { grade, papers, name } from "./domain.js";
-import { allow, trace, sign, type App } from "./http.js";
+import { allow, trace, sign, internal, type App } from "./http.js";
 import { tx, db, lock, check, emit, enqueue, type Tx } from "./store.js";
 import type { Job } from "./runtime.js";
 // An override is a complete, documented substitution for a particular shift statistic.
@@ -61,12 +61,28 @@ export function scoring(app: App) {
         "Release preparation in progress",
       );
       const latest = (
+        await c.query("SELECT last_release FROM rosters WHERE exam=$1", [exam])
+      ).rows[0]?.last_release;
+      if (latest) {
+        const visible = await internal(
+          process.env.RESULTS_URL + "/exams/" + exam + "/active-revision",
+          "GET",
+          undefined,
+          trace(r),
+        );
+        check(
+          visible.revision >= latest,
+          409,
+          "An announced release is awaiting publication",
+        );
+      }
+      const lastKey = (
         await c.query(
           "SELECT coalesce(max(version),0) AS v FROM keys WHERE exam=$1",
           [exam],
         )
       ).rows[0].v;
-      check(version === latest + 1, 409, "Key versions must be sequential");
+      check(version === lastKey + 1, 409, "Key versions must be sequential");
       await c.query("INSERT INTO keys VALUES($1,$2,$3,$4,$5)", [
         exam,
         version,

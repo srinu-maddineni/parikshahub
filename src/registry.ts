@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { randomBytes, scrypt } from "node:crypto";
+import { promisify } from "node:util";
 import { name, need } from "./domain.js";
 import { photo } from "./photo.js";
 import {
@@ -23,17 +25,103 @@ const application = z.object({
   waived: z.boolean().default(false),
 });
 const sim = process.env.SIM_URL;
+const derive = promisify(scrypt);
+const passwordSchema = z.string().min(12).max(128);
+async function passwordHash(password: string, salt: string) {
+  return ((await derive(password, salt, 64)) as Buffer).toString("hex");
+}
 export function registry(app: App) {
-  app.post("/login", (r, s) => {
-    const { role, password } = r.body;
+  app.post("/login", async (r, s) => {
+    const { role, password } = z
+      .object({ role: z.string(), password: z.string().max(128) })
+      .parse(r.body);
     if (
-      ["admin", "hub", "reviewer", "department"].includes(role) &&
-      equal(String(password), "demo-" + role)
-    )
-      return s.json({ token: token(role) });
-    if (role === "candidate" && password === "demo-candidate")
+      role === "candidate" &&
+      (r.body.exam !== undefined || r.body.id !== undefined)
+    ) {
+      const { exam, id } = z
+        .object({ exam: name, id: name, password: passwordSchema })
+        .parse(r.body);
+      const account = (
+        await db.query(
+          "SELECT salt,hash FROM candidate_accounts WHERE exam=$1 AND id=$2",
+          [exam, id],
+        )
+      ).rows[0];
+      const hash = await passwordHash(
+        password,
+        account?.salt ?? "unregistered-candidate",
+      );
+      check(account && equal(hash, account.hash), 401, "Invalid credentials");
+      return s.json({ token: token("candidate", exam, id) });
+    }
+    const demo = process.env.DEMO_CONTROLS === "1";
+    if (["admin", "hub", "reviewer", "department"].includes(role)) {
+      const expected =
+        process.env[role.toUpperCase() + "_PASSWORD"] ||
+        (demo ? "demo-" + role : undefined);
+      if (expected && equal(password, expected))
+        return s.json({ token: token(role) });
+    }
+    if (demo && role === "candidate" && password === "demo-candidate")
       return s.json({ token: token("candidate", "demo", "demo-001") });
     s.sendStatus(401);
+  });
+  app.put("/exams/:exam", async (r, s) => {
+    allow(r, "admin");
+    await db.query(
+      "INSERT INTO exams(exam) VALUES($1) ON CONFLICT DO NOTHING",
+      [r.params.exam],
+    );
+    s.sendStatus(204);
+  });
+  app.post("/exams/:exam/register", async (r, s) => {
+    const exam = r.params.exam;
+    const input = application
+      .omit({ waived: true })
+      .extend({ password: passwordSchema })
+      .strict()
+      .parse(r.body);
+    check(
+      exam !== "demo" || input.id !== "demo-001",
+      409,
+      "Reserved demo identity",
+    );
+    const salt = randomBytes(16).toString("hex");
+    const hash = await passwordHash(input.password, salt);
+    const image = await photo();
+    await tx(async (c) => {
+      const row = (
+        await c.query("SELECT closed FROM exams WHERE exam=$1 FOR SHARE", [
+          exam,
+        ])
+      ).rows[0];
+      check(row, 404, "Unknown exam");
+      check(!row.closed, 409, "Roster is closed");
+      await c.query(
+        "INSERT INTO applicants(exam,id,dob,preferences,need,applied,photo,fee) VALUES($1,$2,$3,$4,$5,$6,$7,'pending')",
+        [
+          exam,
+          input.id,
+          input.dob,
+          input.preferences,
+          input.need,
+          Date.now() * 1000,
+          image,
+        ],
+      );
+      await c.query(
+        "INSERT INTO candidate_accounts(exam,id,salt,hash) VALUES($1,$2,$3,$4)",
+        [exam, input.id, salt, hash],
+      );
+    });
+    s.status(201).json({ token: token("candidate", exam, input.id) });
+  });
+  app.post("/exams/:exam/departments/:dept/token", (r, s) => {
+    allow(r, "admin");
+    s.json({
+      token: token("department", r.params.exam, name.parse(r.params.dept)),
+    });
   });
   app.post("/exams/:exam/applicants", async (r, s) => {
     allow(r, "admin");
@@ -88,6 +176,23 @@ export function registry(app: App) {
     check(a.rowCount, 404, "Unknown candidate");
     s.json(a.rows[0]);
   });
+  app.put("/exams/:exam/candidates/:id/waiver", async (r, s) => {
+    allow(r, "admin");
+    const { exam, id } = r.params;
+    await tx(async (c) => {
+      await lock(c, exam);
+      const row = await c.query(
+        "UPDATE applicants a SET fee='waived' FROM exams e WHERE a.exam=e.exam AND a.exam=$1 AND a.id=$2 AND NOT e.closed AND a.fee IN ('pending','waived') AND NOT EXISTS (SELECT 1 FROM orders WHERE ref=$3) RETURNING a.id",
+        [exam, id, [exam, id, "fee"].join(".")],
+      );
+      check(
+        row.rowCount,
+        409,
+        "An open, unpaid application without a fee order is required",
+      );
+    });
+    s.sendStatus(204);
+  });
   app.post("/exams/:exam/candidates/:id/pay", async (r, s) => {
     personal(r);
     const { exam, id } = r.params;
@@ -124,7 +229,16 @@ export function registry(app: App) {
   });
   app.post("/exams/:exam/candidates/:id/reconcile", async (r, s) => {
     personal(r);
-    const ref = [r.params.exam, r.params.id, "fee"].join(".");
+    const ref = z
+      .string()
+      .max(180)
+      .default([r.params.exam, r.params.id, "fee"].join("."))
+      .parse(r.body?.ref);
+    const order = await db.query(
+      "SELECT 1 FROM orders WHERE exam=$1 AND id=$2 AND ref=$3",
+      [r.params.exam, r.params.id, ref],
+    );
+    check(order.rowCount, 404, "Unknown order");
     const status = await internal(
       sim + "/gateway/" + ref,
       "GET",
@@ -186,6 +300,19 @@ export function registry(app: App) {
     });
     s.sendStatus(204);
   });
+  app.get(
+    ["/exams/:exam/objections", "/exams/:exam/candidates/:id/objections"],
+    async (r, s) => {
+      if (r.params.id) personal(r);
+      else allow(r, "admin", "reviewer");
+      const after = z.string().max(180).default("").parse(r.query.after);
+      const rows = await db.query(
+        "SELECT o.ref,o.id,o.shift,o.question,o.reason,o.decision,p.paid,p.refunded FROM objections o JOIN orders p USING(ref) WHERE o.exam=$1 AND ($2::text IS NULL OR o.id=$2) AND o.ref>$3 ORDER BY o.ref LIMIT 100",
+        [r.params.exam, r.params.id ?? null, after],
+      );
+      s.json(rows.rows);
+    },
+  );
   app.post("/exams/:exam/candidates/:id/objections", async (r, s) => {
     personal(r);
     const { exam, id } = r.params;

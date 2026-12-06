@@ -193,6 +193,58 @@ export function simulator(app: App) {
     });
     s.json(result);
   });
+  app.put("/vendors/:channel/batch", async (r, s) => {
+    allow(r, "internal");
+    const channel = z.enum(["sms", "whatsapp"]).parse(r.params.channel);
+    const { exam, keys } = z
+      .object({
+        exam: name,
+        keys: z
+          .array(z.string().min(1).max(256))
+          .min(1)
+          .max(channel === "sms" ? 100 : 250),
+      })
+      .parse(r.body);
+    const unique = [...new Set(keys)].sort();
+    const optionsForExam = await options(exam);
+    const records = unique.map((key) => ({
+      k: channel + "/" + key,
+      delivered:
+        channel === "whatsapp" ||
+        parseInt(digest(key).slice(0, 8), 16) % 100 >=
+          (optionsForExam.smsDropPercent ?? 2),
+    }));
+    const delay =
+      channel === "whatsapp" ? (optionsForExam.waDelaySeconds ?? 0) : 0;
+    const result = await tx(async (c) => {
+      const ids = records.map((rec) => rec.k);
+      const known = await c.query("SELECT k FROM messages WHERE k=ANY($1)", [
+        ids,
+      ]);
+      const fresh = ids.length - known.rows.length;
+      if (channel === "sms" && fresh) {
+        const quota = await c.query(
+          "INSERT INTO throttles VALUES(floor(extract(epoch FROM clock_timestamp()))::bigint,$1) ON CONFLICT(second) DO UPDATE SET used=throttles.used+excluded.used WHERE throttles.used+excluded.used<=100 RETURNING used",
+          [fresh],
+        );
+        if (!quota.rowCount) return { limited: true };
+      }
+      await c.query(
+        "INSERT INTO messages SELECT k,$2,delivered,now()+make_interval(secs=>$3) FROM jsonb_to_recordset($1) AS v(k text,delivered boolean) ON CONFLICT DO NOTHING",
+        [JSON.stringify(records), channel, delay],
+      );
+      const receipts = await c.query(
+        "SELECT k,delivered AND receipt_at<=now() AS confirmed FROM messages WHERE k=ANY($1)",
+        [ids],
+      );
+      return {
+        confirmed: receipts.rows
+          .filter((row) => row.confirmed)
+          .map((row) => row.k.slice(channel.length + 1)),
+      };
+    });
+    s.json(result);
+  });
   app.get("/receipts/:channel", async (r, s) => {
     allow(r, "internal");
     const q = await db.query(

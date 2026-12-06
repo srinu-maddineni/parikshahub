@@ -61,3 +61,7 @@ The short card benchmark exercised the entire path. At larger scale, the allocat
 ## Cost model
 
 For an illustrative exam month, assume three application hosts at USD 40/month, USD 90 for PostgreSQL, USD 20 for cache, USD 20 for storage and backups, and USD 30 for egress. Those assumptions give **USD 280/month before messaging**. They are planning inputs without a provider quotation. Messaging adds SMS attempts × the contracted SMS price plus WhatsApp sends × the contracted WhatsApp price. At 900,000 candidates, a 150,000-message SMS allocation with 2% unconfirmed would require roughly 753,000 WhatsApp sends. Contracted regional rates and the final file sizes dominate the remaining uncertainty.
+
+## Local fan-out benchmark
+
+Run `docker compose run --rm tools node tools/scale-delivery.mjs 900000` on a disposable local installation. The benchmark stages synthetic merit events, waits for the release to reach the read model, advances the publication clock and checks distinct delivered recipients and vendor receipts. The measured run reached 900,000 recipients in 1,539 seconds from clock advancement. This measures notification processing with simulated providers.

@@ -297,6 +297,14 @@ export async function allocateJob(c: Tx, j: Job) {
   await c.query("UPDATE rosters SET allocated=true WHERE exam=$1", [j.exam]);
   await emit(c, j.exam, "seats.closed", { count: roster.expected }, j.trace);
 }
+// Photos are addressed by content hash. Bulk imports frequently share a placeholder.
+let lastPhoto: {key:string; bytes:Buffer} | undefined;
+async function cardPhoto(key:string){
+  if(lastPhoto?.key===key) return lastPhoto.bytes;
+  const bytes=await get(key);
+  lastPhoto={key,bytes};
+  return bytes;
+}
 export async function cardJob(c: Tx, j: Job) {
   const { id, version } = j.payload;
   const row = (
@@ -326,13 +334,14 @@ export async function cardJob(c: Tx, j: Job) {
   lines.forEach((line, i) =>
     page.drawText(line, { x: 30, y: 238 - i * 32, size: 13, font }),
   );
-  const pic = await doc.embedPng(await get(row.photo));
+  const pic = await doc.embedPng(await cardPhoto(row.photo));
   page.drawImage(pic, { x: 360, y: 177, ...pic.scaleToFit(90, 90) });
   const qr = await doc.embedPng(
     await QRCode.toBuffer(
       (process.env.PUBLIC_SEATING_URL || "http://localhost:4102") +
         "/qr/" +
         row.token,
+      {scale:2},
     ),
   );
   page.drawImage(qr, { x: 345, y: 30, width: 110, height: 110 });
