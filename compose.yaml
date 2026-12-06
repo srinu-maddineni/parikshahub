@@ -44,9 +44,11 @@ services:
       - objects:/data
       - ./db/object-store.json:/etc/exam-s3.json:ro
   migrate:
-    build: .
+    build: ./backend
     image: parikshahub-local:1
-    volumes: [keys:/app/keys]
+    volumes:
+      - keys:/app/keys
+      - ./db:/app/db:ro
     command: ["node","dist/migrate.js"]
     depends_on:
       postgres:

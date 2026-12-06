@@ -80,7 +80,7 @@ function Login({ role, setRole, finish }) {
           </button>
         </div>
         {demo ? (
-          <p className="hint">
+          <p>
             Open the seeded recruitment exam as {roles[role].toLowerCase()}.
           </p>
         ) : (

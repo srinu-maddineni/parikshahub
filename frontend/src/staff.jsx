@@ -10,7 +10,7 @@ import {
   enc,
   examApi,
   encodeBytes,
-  fileData,
+  readFileBytes,
   download,
 } from "./shared";
 const areas = {
@@ -182,7 +182,7 @@ function Review({ api, refresh, bump }) {
                 throw Error("This sheet is not marked corrupt.");
               await api("marking", "/review/" + enc(d.id) + "/rescan", "PUT", {
                 previousHash: old.hash,
-                data: (await fileData(d.image)).base64,
+                data: encodeBytes(await readFileBytes(d.image)),
               });
               bump();
               return "Replacement accepted.";
@@ -209,7 +209,7 @@ function Upload({ api }) {
         description="To resume, select the same file and use the original batch and candidate IDs."
         button="Upload sheet"
         onSubmit={async (d) => {
-          const { bytes } = await fileData(d.file),
+          const bytes = await readFileBytes(d.file),
             hash = Array.from(
               new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
               (x) => x.toString(16).padStart(2, "0"),

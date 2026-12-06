@@ -2,6 +2,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { initBucket, sleep } from "./store.js";
 try {
@@ -31,7 +32,8 @@ for (const role of [
       ":5432/" +
       role,
   });
-  await migrate(drizzle(pool), { migrationsFolder: "db/" + role });
+  const migrationsFolder = fileURLToPath(new URL(`../../db/${role}/`, import.meta.url));
+  await migrate(drizzle(pool), { migrationsFolder });
   await pool.end();
 }
 for (let n = 0; ; n++) {

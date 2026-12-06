@@ -2,6 +2,14 @@
 
 ParikshaHub runs a synthetic recruitment exam from registration through payments, seat assignment, admit cards, scanning, objections, scoring, results and department selection. The local demo includes six candidates across three shifts, one published result revision and working PDF and QR endpoints.
 
+## Project layout
+
+- `frontend/` contains the React portal, its web server, and browser tests.
+- `backend/` contains the TypeScript APIs, workers, simulators, unit tests, and command-line tools.
+- `db/` contains the PostgreSQL bootstrap script, versioned migrations, and object storage configuration.
+
+Run Docker Compose from the repository root. For local backend development, run `npm ci` and `npm test` from `backend/`.
+
 ## Start locally
 
 From the repository root, with Docker and the Compose plugin available, run

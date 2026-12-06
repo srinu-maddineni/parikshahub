@@ -17,7 +17,8 @@ import {
   Field,
   Table,
   download,
-  fileData,
+  readFileBytes,
+  encodeBytes,
 } from "./shared";
 const items = [
   ["card", "Admit card", Ticket],
@@ -116,8 +117,8 @@ export function Candidate({ session, page }) {
               description="Choose a PNG up to 512 KB and 1024 × 1024 pixels. Updating a photo reissues the card."
               button="Update photo"
               onSubmit={async (d) => {
-                const { base64 } = await fileData(d.photo, 512000);
-                await api("seating", path + "/photo", "PUT", { photo: base64 });
+                const bytes = await readFileBytes(d.photo, 512000);
+                await api("seating", path + "/photo", "PUT", { photo: encodeBytes(bytes) });
                 refresh();
                 return "Photo accepted. Check the new card status.";
               }}

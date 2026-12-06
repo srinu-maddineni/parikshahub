@@ -186,11 +186,10 @@ export function Table({ columns, rows }) {
     </div>
   );
 }
-export async function fileData(file, limit = 1048576) {
+export async function readFileBytes(file, limit = 1048576) {
   if (!file?.size || file.size > limit)
     throw Error("Choose a file under " + Math.ceil(limit / 1024) + " KB.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  return { bytes, base64: encodeBytes(bytes) };
+  return new Uint8Array(await file.arrayBuffer());
 }
 export function encodeBytes(bytes) {
   return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(""));

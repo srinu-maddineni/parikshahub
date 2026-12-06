@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createHmac } from "node:crypto";
 import { createClient } from "redis";
-import { allow, personal, sign, internal, trace, type App } from "./http.js";
+import { allow, personal, sign, internal, type App } from "./http.js";
 import { db, broker, tx, lock, check, enqueue, type Tx } from "./store.js";
 import type { Event, Job } from "./runtime.js";
 

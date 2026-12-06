@@ -59,13 +59,9 @@ export function base() {
     n();
   });
   app.use(express.json({ limit: "3mb" }));
-  app.param("exam", (r, _s, n, v) => {
-    name.parse(v);
-    n();
-  });
-  app.param("id", (r, _s, n, v) => {
-    name.parse(v);
-    n();
+  app.param(["exam", "id"], (_req, _res, next, value) => {
+    name.parse(value);
+    next();
   });
   app.get("/health", async (_r, s) => {
     await db.query("SELECT 1");

@@ -7,7 +7,6 @@ export const paper = z
   .array(z.string().regex(/^(?:DROP|[ABCD]{1,4})$/))
   .length(150);
 export const papers = z.object({ "1": paper, "2": paper, "3": paper }).strict();
-export type Papers = z.infer<typeof papers>;
 export interface Candidate {
   id: string;
   preferences: string[];

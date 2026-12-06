@@ -81,8 +81,7 @@ export async function fixture({
         (await call("seating", "/allocate", "POST", {}, [202, 409])).status ===
         202,
     );
-    const seats = await allSeats();
-    return seats;
+    return allSeats();
   }
   async function allSeats() {
     return until("allocated seats", async () => {
@@ -266,7 +265,6 @@ export async function fixture({
     people,
     admin,
     hub,
-    rnd,
     call,
     register,
     centreList,
